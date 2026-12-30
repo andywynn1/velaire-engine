@@ -10,7 +10,7 @@ Easiest way: open this file on GitHub, click the pencil, and drag the .mp4 in he
 GitHub turns it into a link that plays on the page. Then delete this comment.
 -->
 
-I've always liked rhythm games, and the [Project-DJ-Engine](https://github.com/Rliop913/Project-DJ-Engine) docs made me want to build an engine of my own. I also wanted to make something that could help get my friends' music out there, so the official soundtrack is theirs.
+I've always liked rhythm games, and the [Project-DJ-Engine](https://github.com/Rliop913/Project-DJ-Engine) docs made me want to build an engine of my own. I also wanted to make something that could help get my friends' music out there, so the official soundtrack is their original work.
 
 ## The game
 
@@ -33,7 +33,7 @@ CLIP 2, optional: importing a song and playing the chart it made. 15 to 20 secon
 
 ## Under the hood
 
-The parts that have to be exact are C++20, compiled to WebAssembly: timing, judging, scoring, replays, sound and beat detection. The rest of the site is TypeScript.
+The parts that have to be exact are C++20, compiled to WebAssembly: timing, judging, scoring, replays, sound and beat detection. The rest of the site is TypeScript and Claude.
 
 ```mermaid
 flowchart LR
@@ -78,7 +78,7 @@ ctest --test-dir build --output-on-failure
 
 ## Soundtrack
 
-The official songs are by two friends of mine, and are used with their permission. Go listen to them.
+The official songs are by two friends of mine, and are used with their permission. Funny enough I met them both from Football(MN, CA)..
 
 - **[#jgoat](https://open.spotify.com/artist/0HSyeQH5oOIhGQ79Ajo1QW):** #basshead, #imu2, #weloveyoujgoat/interlude
 - **[Saint Jordvn](https://open.spotify.com/artist/3IbKQ9hNVUNjmWmznSOjnO):** On One, No Attachments, Jaded
@@ -91,4 +91,4 @@ The official songs are by two friends of mine, and are used with their permissio
 
 ## License
 
-The code is under the [MIT license](LICENSE). The songs, their covers and the Velaire website are not part of it.
+The code is under the [MIT license](LICENSE). The songs and the Velaire website are not part of it.
