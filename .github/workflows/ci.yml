@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Engine tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: cmake -S . -B build
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure --no-tests=error
+
+  # ThreadSanitizer watches every read and write of both threads. It finds races that the
+  # normal test passes by luck.
+  threads:
+    name: Ring buffer threading
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS=-fsanitize=thread
+      - run: cmake --build build-tsan --parallel --target velaire_tests
+      - run: ctest --test-dir build-tsan -R "^RingBuffer" --output-on-failure --no-tests=error
+
+  # Builds every .wasm file and plays the 500 test games in WASM. They must end exactly
+  # like the native ones.
+  wasm:
+    name: WASM build and replay check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: 7.0.5
+      - run: emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-wasm --parallel
+      - run: ctest --test-dir build-wasm --output-on-failure --no-tests=error

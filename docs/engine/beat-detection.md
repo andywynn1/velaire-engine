@@ -1,0 +1,63 @@
+# Beat detection
+
+**Job:** find every beat and every sound start in a finished recording.
+
+**Code:** [`include/velaire/song_analysis.hpp`](../../include/velaire/song_analysis.hpp) · [`src/fft.cpp`](../../src/fft.cpp) · [`src/onset.cpp`](../../src/onset.cpp) · [`src/beat_detect.cpp`](../../src/beat_detect.cpp) · [`src/tempo_map.cpp`](../../src/tempo_map.cpp) · [`src/song_analysis.cpp`](../../src/song_analysis.cpp)
+
+[How it finds the beat](../walkthroughs/finding-the-beat.md) explains the steps. This page has what
+you get back and how good it is.
+
+```cpp
+velaire::SongAnalysis song = velaire::analyze_song(samples, 48'000);  // one channel
+```
+
+| You get | What is in it |
+| --- | --- |
+| `song.tempo` | The parts of the song. Each has the time of its first beat, its BPM, and `sure`, from 0 to 1. |
+| `song.hits` | Every sound start. Each has its time, its strength, and how much bass, middle and highs came in. |
+
+The same samples always give the same answer.
+
+## Results
+
+osu! maps timed by people are the answer sheet. The numbers come from songs the code had
+never seen: it was finished first, and then ran on them once. The last test was on 40 songs,
+packs SM380 and S1908. See [the full list](../results/beat-test.md).
+
+| 40 songs the code had never seen | First version | Now |
+| --- | --- | --- |
+| Right through the whole song (90% of the beats) | 18 | 27 |
+| BPM right (within 1%) | 32 | 32 |
+| BPM and beats right (typical gap at most 45 ms) | 27 | 31 |
+| Share of all beats right | 61% | 74% |
+
+An earlier test on 20 other unseen songs gave 15 of 20 right through the whole song.
+
+The 13 songs that are not fully right:
+
+- 6 have half or double the BPM. Most of their beats still fall in the right places.
+- 4 change speed a lot, and the code only follows part of it.
+- 2 have a wrong BPM.
+- 1 is half a beat off.
+
+Notes only need a line in the right place, on a beat or halfway between two. Counted that
+way, 95% of the music in the 40 songs is right, within 35 ms and after taking out one
+constant shift per song. The code also says how sure it is of each part. Above 0.8 the lines
+were right 96% of the time, below 0.8 about half of the time.
+
+Some ideas made it worse. They are in [what didn't work](../what-didnt-work.md#beat-detection).
+
+## Known limits
+
+- Songs with many small changes, such as live bands or art pieces, are only partly right.
+  Of the 18 unseen maps with more than one speed, 8 are right.
+- It can say half or double the BPM a person would write. It never says more than 240 BPM.
+- It can be half a beat off, even when the BPM is right.
+- Hits come out about 8 ms early for a sound that starts at full volume at once.
+- It doesn't know which beat is the first of the bar.
+- A few maps are timed wrong. For Efecto the map says 99 BPM, but the hits line up about
+  six times better at 98. It still counts as a mistake here.
+- The beats sit about 20 ms after the map's beats in most songs. In 3 songs
+  where the sound itself was measured, they start within 5 ms.
+
+[Back to the engine overview](README.md)

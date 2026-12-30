@@ -1,0 +1,184 @@
+cmake_minimum_required(VERSION 3.20)
+project(velaire LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)  # lets editors find the headers
+
+enable_testing()
+
+# The engine library.
+add_library(velaire_engine STATIC
+  src/bands.cpp
+  src/beat_detect.cpp
+  src/chart.cpp
+  src/clock.cpp
+  src/fft.cpp
+  src/judge.cpp
+  src/matcher.cpp
+  src/mixer.cpp
+  src/onset.cpp
+  src/player.cpp
+  src/replay.cpp
+  src/score.cpp
+  src/song_analysis.cpp
+  src/tempo_map.cpp
+)
+target_include_directories(velaire_engine PUBLIC include)
+target_compile_options(velaire_engine PRIVATE -Wall -Wextra -Wpedantic)
+
+# Plays 500 made-up games and checks the results against one known number. It is
+# built for your computer and for WASM, so both must give the same results.
+add_executable(velaire_replay_check tests/replay_check.cpp)
+target_link_libraries(velaire_replay_check PRIVATE velaire_engine)
+add_test(NAME ReplayCheck COMMAND velaire_replay_check)
+
+# Times the engine. Run it with scripts/bench.sh, which turns optimization on.
+add_executable(velaire_bench bench/main.cpp bench/bench.cpp)
+target_link_libraries(velaire_bench PRIVATE velaire_engine)
+target_compile_options(velaire_bench PRIVATE -Wall -Wextra -Wpedantic)
+
+# Browser build: compile the engine to WASM and stop here. The other tests run natively.
+if(EMSCRIPTEN)
+  # Where the .wasm files go. Point it at your web code with -DVELAIRE_WASM_DIR=...
+  set(VELAIRE_WASM_DIR ${CMAKE_BINARY_DIR}/wasm CACHE PATH "Where the .wasm files go")
+
+  target_link_options(velaire_replay_check PRIVATE -sENVIRONMENT=node)  # ctest runs it with Node
+  target_link_options(velaire_bench PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH)
+
+  add_executable(velaire_wasm wasm/judge_wasm.cpp wasm/game_wasm.cpp)
+  target_link_libraries(velaire_wasm PRIVATE velaire_engine)
+  target_link_options(velaire_wasm PRIVATE
+    --no-entry          # a library of functions, so there is no main()
+    -sMODULARIZE        # wrap the loader in one function
+    -sEXPORT_ES6        # let TypeScript import it
+    -sENVIRONMENT=web   # leave out Node support
+    -sEXPORTED_RUNTIME_METHODS=HEAPU8  # let TypeScript copy replay bytes out
+  )
+  # Writes velaire.js and velaire.wasm.
+  set_target_properties(velaire_wasm PROPERTIES
+    OUTPUT_NAME velaire
+    RUNTIME_OUTPUT_DIRECTORY ${VELAIRE_WASM_DIR}
+  )
+
+  # A second, smaller WASM file for the audio thread. That thread can't use the
+  # loader above, so this one is plain WASM with no JavaScript around it.
+  add_executable(velaire_player_wasm wasm/player_wasm.cpp)
+  target_link_libraries(velaire_player_wasm PRIVATE velaire_engine)
+  target_link_options(velaire_player_wasm PRIVATE
+    --no-entry
+    -sSTANDALONE_WASM
+    -sALLOW_MEMORY_GROWTH     # songs are big: about 23 MB per minute
+    -sMAXIMUM_MEMORY=1gb
+  )
+  set_target_properties(velaire_player_wasm PROPERTIES
+    OUTPUT_NAME velaire_player
+    SUFFIX .wasm
+    RUNTIME_OUTPUT_DIRECTORY ${VELAIRE_WASM_DIR}
+  )
+
+  # Listens to whole songs in a worker next to the page: the BPM, and the bands for the lights.
+  add_executable(velaire_beat_wasm wasm/beat_wasm.cpp)
+  target_link_libraries(velaire_beat_wasm PRIVATE velaire_engine)
+  target_link_options(velaire_beat_wasm PRIVATE
+    --no-entry
+    -sSTANDALONE_WASM
+    -sALLOW_MEMORY_GROWTH     # one channel is about 11 MB per minute
+    -sMAXIMUM_MEMORY=1gb
+  )
+  set_target_properties(velaire_beat_wasm PROPERTIES
+    OUTPUT_NAME velaire_beat
+    SUFFIX .wasm
+    RUNTIME_OUTPUT_DIRECTORY ${VELAIRE_WASM_DIR}
+  )
+
+  # The score check for the server. Plain WASM again, so it runs on Cloudflare.
+  add_executable(velaire_verify_wasm wasm/verify_wasm.cpp)
+  target_link_libraries(velaire_verify_wasm PRIVATE velaire_engine)
+  target_link_options(velaire_verify_wasm PRIVATE
+    --no-entry
+    -sSTANDALONE_WASM
+    -sALLOW_MEMORY_GROWTH
+    -sMAXIMUM_MEMORY=64mb     # a Cloudflare Worker gets 128 MB for everything
+  )
+  set_target_properties(velaire_verify_wasm PROPERTIES
+    OUTPUT_NAME velaire_verify
+    SUFFIX .wasm
+    RUNTIME_OUTPUT_DIRECTORY ${VELAIRE_WASM_DIR}
+  )
+
+  # The same player again, on memory that the page and the audio thread share.
+  # Shared memory needs every file compiled with -matomics, so this one compiles
+  # the engine files it uses itself instead of linking velaire_engine.
+  add_executable(velaire_player_shared_wasm wasm/player_wasm.cpp src/mixer.cpp src/player.cpp)
+  target_include_directories(velaire_player_shared_wasm PRIVATE include)
+  target_compile_options(velaire_player_shared_wasm PRIVATE
+    -Wall -Wextra -Wpedantic -matomics -mbulk-memory)
+  target_link_options(velaire_player_shared_wasm PRIVATE
+    --no-entry
+    -sSTANDALONE_WASM
+    -sSHARED_MEMORY
+    -sIMPORTED_MEMORY         # the page makes the memory and gives it to both
+    -sALLOW_MEMORY_GROWTH
+    -sINITIAL_MEMORY=16mb     # the page must make the memory with the same two sizes
+    -sMAXIMUM_MEMORY=1gb
+    -Wl,--export=_emscripten_stack_restore  # lets the audio thread switch to its own stack
+  )
+  set_target_properties(velaire_player_shared_wasm PROPERTIES
+    OUTPUT_NAME velaire_player_shared
+    SUFFIX .wasm
+    RUNTIME_OUTPUT_DIRECTORY ${VELAIRE_WASM_DIR}
+  )
+  return()
+endif()
+
+# Download GoogleTest at a fixed version.
+include(FetchContent)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+  googletest
+  GIT_REPOSITORY https://github.com/google/googletest.git
+  GIT_TAG        063de7e9578f82b369302001269680b4b1553359  # v1.18.0
+)
+FetchContent_MakeAvailable(googletest)
+
+# The test program: our tests + the engine + GoogleTest's main().
+add_executable(velaire_tests
+  bench/bench.cpp
+  tests/bands_test.cpp
+  tests/beat_detect_test.cpp
+  tests/bench_test.cpp
+  tests/chart_test.cpp
+  tests/clock_test.cpp
+  tests/fft_test.cpp
+  tests/hold_test.cpp
+  tests/judge_test.cpp
+  tests/matcher_test.cpp
+  tests/mixer_test.cpp
+  tests/onset_test.cpp
+  tests/player_test.cpp
+  tests/replay_test.cpp
+  tests/ring_buffer_test.cpp
+  tests/score_test.cpp
+  tests/song_analysis_test.cpp
+  tests/tempo_map_test.cpp
+)
+target_include_directories(velaire_tests PRIVATE bench)
+target_link_libraries(velaire_tests PRIVATE velaire_engine GTest::gtest_main)
+
+include(GoogleTest)
+gtest_discover_tests(velaire_tests)
+
+# Finds the beat of one song. scripts/beat_test.py compares it with osu! maps.
+add_executable(velaire_beat_check bench/beat_check.cpp)
+target_link_libraries(velaire_beat_check PRIVATE velaire_engine)
+target_compile_options(velaire_beat_check PRIVATE -Wall -Wextra -Wpedantic)
+
+# A separate program, because it replaces new and delete for everything in it.
+add_executable(velaire_alloc_tests
+  tests/alloc_counter.cpp
+  tests/alloc_test.cpp
+)
+target_link_libraries(velaire_alloc_tests PRIVATE velaire_engine GTest::gtest_main)
+gtest_discover_tests(velaire_alloc_tests)
