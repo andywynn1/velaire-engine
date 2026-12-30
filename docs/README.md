@@ -30,3 +30,4 @@
 - [Numbers from the browser](results/browser-numbers.md)
 - [Beat detection on 40 songs](results/beat-test.md)
 - [What didn't work](what-didnt-work.md)
+- [Changelog](../CHANGELOG.md)

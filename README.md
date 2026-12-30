@@ -2,7 +2,7 @@
 
 **A four-lane rhythm game that runs in your browser, with its own C++ engine.**
 
-**[Play it at velaire.party](https://velaire.party)** · [Docs](docs/README.md) · [Engine](docs/engine/README.md)
+**[Play it at velaire.party](https://velaire.party)** · [Docs](docs/README.md) · [Engine](docs/engine/README.md) · [Changelog](CHANGELOG.md)
 
 <!--
 CLIP 1, the main one: 10 to 15 seconds of a busy chorus, with sound.
