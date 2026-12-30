@@ -1,7 +1,5 @@
 # Velaire docs
 
-New here? Start with [one key press, start to finish](walkthroughs/one-key-press.md). It passes
-through almost every part.
 
 **Walkthroughs**
 - [One key press, start to finish](walkthroughs/one-key-press.md)
