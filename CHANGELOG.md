@@ -2,6 +2,26 @@
 
 Every version of the game, newest first. **Game** is the website, and its code is private. **Engine** is the C++ in this repo. Most updates only change the game.
 
+## 1.0.3 (December 30, 2026)
+
+**Game**
+- Notes fall at their original speed again. The taller lanes in 1.0.2 had made them about 25% faster.
+- A run in the weekly mix now also counts on the song's own leaderboard.
+- Leaderboard titles say which difficulty they are for.
+- The note about permission when you share a song is shorter.
+
+**Engine**
+- No changes.
+
+## 1.0.2 (December 30, 2026)
+
+**Game**
+- The lanes are taller. The card with the current song moved to the left side to make room.
+- You can link Google to your account from your profile.
+
+**Engine**
+- No changes.
+
 ## 1.0.1 (December 30, 2026)
 
 **Game**
