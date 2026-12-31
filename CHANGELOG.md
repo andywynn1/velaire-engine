@@ -2,6 +2,16 @@
 
 Every version of the game, newest first. **Game** is the website, and its code is private. **Engine** is the C++ in this repo. Most updates only change the game.
 
+## 1.0.4 (December 30, 2026)
+
+**Game**
+- There is an [about page](https://velaire.party/about) on how to play. The credits link to it.
+- Links to the game show a preview card with a picture.
+- Search engines get a proper title and description.
+
+**Engine**
+- No changes.
+
 ## 1.0.3 (December 30, 2026)
 
 **Game**
