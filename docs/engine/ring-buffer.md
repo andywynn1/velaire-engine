@@ -28,4 +28,13 @@ The page sends three commands through it: play a hitsound, set the song volume, 
 hitsound volume. If 64 are already waiting, the new one is dropped, because the audio thread is
 stuck by then anyway.
 
+## What it costs
+
+A command takes about 61 ns to get from one thread to the other. The same queue with a mutex takes
+about 1,860 ns. That is native C++ on an M2 Pro, with both threads checking nonstop. In the game the
+audio thread looks once per block, so there a command waits up to 2.67 ms.
+
+`bash scripts/ring_bench.sh` measures it. All the numbers are in
+[ring buffer latency](../results/ring-buffer.md).
+
 [Back to the engine overview](README.md)

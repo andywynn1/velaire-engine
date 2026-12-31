@@ -175,6 +175,12 @@ add_executable(velaire_beat_check bench/beat_check.cpp)
 target_link_libraries(velaire_beat_check PRIVATE velaire_engine)
 target_compile_options(velaire_beat_check PRIVATE -Wall -Wextra -Wpedantic)
 
+# Times the ring buffer against a queue with a mutex. Run it with scripts/ring_bench.sh.
+find_package(Threads REQUIRED)
+add_executable(velaire_ring_bench bench/ring_bench.cpp bench/bench.cpp)
+target_link_libraries(velaire_ring_bench PRIVATE velaire_engine Threads::Threads)
+target_compile_options(velaire_ring_bench PRIVATE -Wall -Wextra -Wpedantic)
+
 # A separate program, because it replaces new and delete for everything in it.
 add_executable(velaire_alloc_tests
   tests/alloc_counter.cpp

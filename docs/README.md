@@ -27,6 +27,7 @@
 
 **Results**
 - [Engine benchmarks](results/benchmarks.md)
+- [Ring buffer latency](results/ring-buffer.md)
 - [Numbers from the browser](results/browser-numbers.md)
 - [Beat detection on 40 songs](results/beat-test.md)
 - [What didn't work](what-didnt-work.md)
