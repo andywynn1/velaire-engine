@@ -79,16 +79,15 @@ ctest --test-dir build --output-on-failure
 
 ## Soundtrack
 
-The official songs are by two friends of mine, and are used with their permission. Funny enough I met them both from Football(MN, CA)..
+The official songs are by two friends of mine, and are used with their permission. Funny enough I met them both from Football, but in different states(MN, CA)..
 
 - **[#jgoat](https://open.spotify.com/artist/0HSyeQH5oOIhGQ79Ajo1QW):** #basshead, #imu2, #weloveyoujgoat/interlude
 - **[Saint Jordvn](https://open.spotify.com/artist/3IbKQ9hNVUNjmWmznSOjnO):** On One, No Attachments, Jaded
 
 ## Thanks
 
-- [Project-DJ-Engine](https://github.com/Rliop913/Project-DJ-Engine), an open source C++ engine for DJ and rhythm games, for the idea. None of its code is in here.
-- The people who time and share [osu!](https://osu.ppy.sh) maps. The beat detection is tested against their timing.
-- [GoogleTest](https://github.com/google/googletest) and [Emscripten](https://emscripten.org).
+- [Project-DJ-Engine](https://github.com/Rliop913/Project-DJ-Engine), an open source C++ engine for DJ and rhythm games which helped inspire this project.
+- Jordan and Max for letting me use their music.
 
 ## License
 
