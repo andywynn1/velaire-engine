@@ -17,8 +17,11 @@ bool is_valid(const Chart& chart) {
       return false;
     }
 
-    // Rule 2: Duration must not be negative
-    if (note.duration_us < 0) {
+    // Rule 2: The time and the duration must be within a day
+    if (note.time_us < -kMaxTimeUs || note.time_us > kMaxTimeUs) {
+      return false;
+    }
+    if (note.duration_us < 0 || note.duration_us > kMaxTimeUs) {
       return false;
     }
 

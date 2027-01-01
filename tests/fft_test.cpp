@@ -11,6 +11,7 @@
 using velaire::Complex;
 using velaire::dft;
 using velaire::Fft;
+using velaire::RealFft;
 
 // A wave that repeats `times` times across `size` samples.
 std::vector<Complex> make_wave(int size, int times, float loudness) {
@@ -57,6 +58,26 @@ TEST(Fft, MatchesDftOnRandomSamples) {
     Fft(size).run(data);
     EXPECT_GT(std::abs(slow[1]), 0.0f);
     EXPECT_LT(biggest_gap(data, slow), 0.05f) << "size " << size;
+  }
+}
+
+// The one the game uses, with and without SIMD. It gives waves 0 to size / 2.
+TEST(RealFft, MatchesDftOnRandomSamples) {
+  std::mt19937 random_source(2026);
+  for (int size : {8, 16, 32, 64, 1024, 2048}) {
+    std::vector<float> samples(size);
+    for (float& sample : samples) sample = static_cast<float>(random_source() % 2001) / 1000.0f - 1.0f;
+    std::vector<Complex> slow = dft(std::vector<Complex>(samples.begin(), samples.end()));
+    slow.resize(size / 2 + 1);
+
+    RealFft fft(size);
+    std::vector<Complex> out(size / 2 + 1);
+    for (int again = 0; again < 2; ++again) {  // nothing may be left over from the first run
+      fft.run(samples, out);
+      EXPECT_LT(biggest_gap(out, slow), 0.05f) << "size " << size;
+    }
+    fft.run_without_simd(samples, out);
+    EXPECT_LT(biggest_gap(out, slow), 0.05f) << "size " << size << " without SIMD";
   }
 }
 

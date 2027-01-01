@@ -20,6 +20,8 @@ A replay is the list of key events, not a video. Playing them again gives the sa
 - All numbers are stored lowest byte first.
 - Nothing in the engine reads a clock or a random number, and all game times are whole numbers.
 - `load_replay` checks the length before every read and refuses a file with bytes left over.
+- Times more than a day from the song start are refused, so no sum of times can overflow.
+- A [fuzzer](../testing.md#run-the-fuzzer-yourself) feeds it broken files on every push.
 - `kRulesetVersion` goes up when the windows, the matching or the score change. The engine only
   has the newest rules, so it refuses older replays.
 - The server ignores the score in the file and plays the keys again. That shows the score fits

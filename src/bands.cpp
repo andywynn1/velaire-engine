@@ -59,7 +59,7 @@ std::vector<float> to_levels(const std::vector<float>& loudness) {
 
 BandLevels band_levels(const std::vector<float>& samples, int sample_rate) {
   const std::int64_t length = static_cast<std::int64_t>(samples.size());
-  const Fft fft(kChunk);
+  RealFft fft(kChunk);
 
   // Fades each chunk in and out, as in onset.cpp.
   std::vector<float> fade(kChunk);
@@ -67,14 +67,15 @@ BandLevels band_levels(const std::vector<float>& samples, int sample_rate) {
     fade[i] = static_cast<float>(0.5 - 0.5 * std::cos(2.0 * std::acos(-1.0) * i / kChunk));
   }
 
-  std::vector<Complex> chunk(kChunk);
+  std::vector<float> chunk(kChunk);
+  std::vector<Complex> waves(kChunk / 2 + 1);
   // How loud a band is in the chunk: the length of all its arrows together.
   const auto loudness = [&](const Band& band) {
     const float pitches_per_hz = static_cast<float>(kChunk) / static_cast<float>(sample_rate);
     const int first = static_cast<int>(std::ceil(band.from_hz * pitches_per_hz));
     const int last = std::min(static_cast<int>(band.to_hz * pitches_per_hz), kChunk / 2);
     float sum = 0.0f;
-    for (int k = first; k <= last; ++k) sum += std::norm(chunk[k]);
+    for (int k = first; k <= last; ++k) sum += std::norm(waves[k]);
     return std::sqrt(sum) / kChunk;
   };
 
@@ -88,7 +89,7 @@ BandLevels band_levels(const std::vector<float>& samples, int sample_rate) {
       const bool in_song = from >= 0 && from < length;
       chunk[i] = in_song ? samples[from] * fade[i] : 0.0f;
     }
-    fft.run(chunk);
+    fft.run(chunk, waves);
     levels.bass.push_back(loudness(kBass));
     levels.middle.push_back(loudness(kMiddle));
     levels.highs.push_back(loudness(kHighs));

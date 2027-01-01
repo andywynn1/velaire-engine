@@ -2,7 +2,7 @@
 
 **Job:** find every beat and every sound start in a finished recording.
 
-**Code:** [`include/velaire/song_analysis.hpp`](../../include/velaire/song_analysis.hpp) · [`src/fft.cpp`](../../src/fft.cpp) · [`src/onset.cpp`](../../src/onset.cpp) · [`src/beat_detect.cpp`](../../src/beat_detect.cpp) · [`src/tempo_map.cpp`](../../src/tempo_map.cpp) · [`src/song_analysis.cpp`](../../src/song_analysis.cpp)
+**Code:** [`include/velaire/song_analysis.hpp`](../../include/velaire/song_analysis.hpp) · [`src/fft.cpp`](../../src/fft.cpp) · [`src/real_fft.cpp`](../../src/real_fft.cpp) · [`src/onset.cpp`](../../src/onset.cpp) · [`src/beat_detect.cpp`](../../src/beat_detect.cpp) · [`src/tempo_map.cpp`](../../src/tempo_map.cpp) · [`src/song_analysis.cpp`](../../src/song_analysis.cpp)
 
 [How it finds the beat](../walkthroughs/finding-the-beat.md) explains the steps. This page has what
 you get back and how good it is.
@@ -17,6 +17,18 @@ velaire::SongAnalysis song = velaire::analyze_song(samples, 48'000);  // one cha
 | `song.hits` | Every sound start. Each has its time, its strength, and how much bass, middle and highs came in. |
 
 The same samples always give the same answer.
+
+There are two FFTs. `Fft` is short and easy to read. `RealFft` is the one that runs: it only works
+out half of the answer, because sound gives a mirrored one, and it does the math on four numbers
+at once (SIMD, NEON on a Mac and SIMD128 in WASM).
+
+| 2,048 samples on an M2 Pro, p50 | Native C++ | WASM in Node |
+| --- | --- | --- |
+| `Fft` | 26.8 us | 74.5 us |
+| `RealFft` without SIMD | 7.7 us | 28.5 us |
+| `RealFft` | 2.75 us | 3.9 us |
+
+`bash scripts/bench.sh` measures it. All the numbers are in [benchmarks](../results/benchmarks.md).
 
 ## Results
 

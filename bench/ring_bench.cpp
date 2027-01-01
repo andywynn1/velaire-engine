@@ -1,9 +1,11 @@
-// Times the ring buffer, next to the same queue with a mutex. Prints Markdown.
+// Times the ring buffer, next to its first version and the same queue with a mutex.
+// Prints Markdown.
 // Run it with: bash scripts/ring_bench.sh
 //
 // A push or a pop takes less time than the clock can show, so the first test times
 // many of them and divides. The other two use two threads, like the game does.
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -48,6 +50,34 @@ class MutexQueue {
   std::array<Command, kSlots> slots_{};
   std::size_t written_ = 0;
   std::size_t read_ = 0;
+};
+
+// The ring buffer before it remembered the other side's counter: every push and every pop
+// reads the counter that the other thread writes.
+class FirstRingBuffer {
+ public:
+  bool push(const Command& item) {
+    const std::size_t written = written_.load(std::memory_order_relaxed);
+    const std::size_t read = read_.load(std::memory_order_acquire);
+    if (written - read == kSlots) return false;
+    slots_[written & (kSlots - 1)] = item;
+    written_.store(written + 1, std::memory_order_release);
+    return true;
+  }
+
+  bool pop(Command& out) {
+    const std::size_t read = read_.load(std::memory_order_relaxed);
+    const std::size_t written = written_.load(std::memory_order_acquire);
+    if (written == read) return false;
+    out = slots_[read & (kSlots - 1)];
+    read_.store(read + 1, std::memory_order_release);
+    return true;
+  }
+
+ private:
+  std::array<Command, kSlots> slots_{};
+  alignas(128) std::atomic<std::size_t> written_{0};
+  alignas(128) std::atomic<std::size_t> read_{0};
 };
 
 using LockFree = RingBuffer<Command, kSlots>;
@@ -182,5 +212,6 @@ int main() {
   std::printf("- Timing nothing: %lld ns at p99. Rows timed one by one include this.\n\n",
               static_cast<long long>(percentile(nothing, 99)));
   print_queue<LockFree>("Lock-free ring buffer");
+  print_queue<FirstRingBuffer>("First version, which reads both counters every time");
   print_queue<MutexQueue>("Same queue with a mutex");
 }

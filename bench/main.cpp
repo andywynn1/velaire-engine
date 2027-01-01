@@ -123,7 +123,7 @@ std::vector<ReplayEvent> make_events(const Chart& chart) {
   return events;
 }
 
-// One chunk of 2048 samples, first with the slow dft and then with the Fft.
+// One chunk of 2048 samples: the slow dft, then Fft, then the RealFft that the game uses.
 std::vector<std::int64_t> time_slow_dft(const std::vector<Complex>& chunk) {
   std::vector<Complex> out;
   return measure(2, 50, [] {}, [&] { out = dft(chunk); });
@@ -133,6 +133,13 @@ std::vector<std::int64_t> time_fft(const std::vector<Complex>& chunk) {
   const Fft fft(static_cast<int>(chunk.size()));
   std::vector<Complex> data;
   return measure(1'000, 20'000, [&] { data = chunk; }, [&] { fft.run(data); });
+}
+
+std::vector<std::int64_t> time_real_fft(const std::vector<float>& chunk, bool simd) {
+  RealFft fft(static_cast<int>(chunk.size()));
+  std::vector<Complex> out(chunk.size() / 2 + 1);
+  if (simd) return measure(1'000, 20'000, [] {}, [&] { fft.run(chunk, out); });
+  return measure(1'000, 20'000, [] {}, [&] { fft.run_without_simd(chunk, out); });
 }
 
 // The smallest step this computer's clock can show.
@@ -188,6 +195,9 @@ int main() {
   const std::vector<Complex> chunk(left.begin(), left.begin() + 2'048);
   const std::vector<std::int64_t> slow_dft = time_slow_dft(chunk);
   const std::vector<std::int64_t> fast_fft = time_fft(chunk);
+  const std::vector<float> plain_chunk(left.begin(), left.begin() + 2'048);
+  const std::vector<std::int64_t> real_fft = time_real_fft(plain_chunk, false);
+  const std::vector<std::int64_t> simd_fft = time_real_fft(plain_chunk, true);
 
   std::printf("- Smallest clock step: %lld ns\n", static_cast<long long>(clock_step_ns()));
   if (!callback.empty()) {
@@ -213,5 +223,7 @@ int main() {
   print_row("Judging one key event, average over a game", games, events.size());
   print_row("Slow DFT, 2048 samples", slow_dft);
   print_row("FFT, 2048 samples", fast_fft);
+  print_row("Real FFT without SIMD, 2048 samples", real_fft);
+  print_row("Real FFT with SIMD, 2048 samples", simd_fft);
   std::printf("\n");
 }

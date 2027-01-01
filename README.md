@@ -45,7 +45,7 @@ flowchart LR
 ```
 
 - **A slow frame can't change your score.** Every key press is judged by the time it happened.
-- **The sound never waits.** Commands reach the audio thread through a lock-free ring buffer. The song and 16 hitsounds take 3.8 us to mix at p99, and the limit is 2,667 us.
+- **The sound never waits.** Commands reach the audio thread through a lock-free ring buffer. The song and 16 hitsounds take 3.7 us to mix at p99, and the limit is 2,667 us.
 - **Scores are checked.** The server replays your key presses through the same engine and works out the score itself.
 - **It finds the beat.** On 40 songs it had never seen, it got the BPM within 1% on 32, and at least 90% of the beats right on 27.
 

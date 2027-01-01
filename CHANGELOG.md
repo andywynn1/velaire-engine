@@ -2,6 +2,13 @@
 
 Every version of the game, newest first. **Game** is the website, and its code is private. **Engine** is the C++ in this repo. Most updates only change the game.
 
+## Next version
+
+**Engine**
+- The ring buffer passes 5.3x as many commands a second, because each side remembers the other side's counter.
+- A new FFT with SIMD is 9.7x faster natively and 19x faster in WebAssembly. The beats and charts it leads to are the same.
+- A fuzzer feeds broken replay files to the replay code. It found one bug, and note times more than a day from the song start are refused now.
+
 ## 1.0.4 (December 30, 2026)
 
 **Game**

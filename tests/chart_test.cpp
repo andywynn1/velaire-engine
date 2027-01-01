@@ -50,3 +50,12 @@ TEST(ChartIsValid, OutOfOrder) {
   }};
   EXPECT_FALSE(is_valid(chart));
 }
+
+// These limits keep the sums of two times inside 64 bits. The fuzzer found the overflow.
+TEST(ChartIsValid, TimesEndADayFromTheSongStart) {
+  using velaire::kMaxTimeUs;
+  EXPECT_TRUE(is_valid(Chart{.notes = {{.time_us = -kMaxTimeUs}, {.time_us = kMaxTimeUs, .duration_us = kMaxTimeUs}}}));
+  EXPECT_FALSE(is_valid(Chart{.notes = {{.time_us = -kMaxTimeUs - 1}}}));
+  EXPECT_FALSE(is_valid(Chart{.notes = {{.time_us = kMaxTimeUs + 1}}}));
+  EXPECT_FALSE(is_valid(Chart{.notes = {{.time_us = 0, .duration_us = kMaxTimeUs + 1}}}));
+}

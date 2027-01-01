@@ -30,8 +30,10 @@ class RingBuffer {
   // Only the producer thread may call this.
   bool push(const T& item) {
     const std::size_t written = written_.load(std::memory_order_relaxed);
-    const std::size_t read = read_.load(std::memory_order_acquire);
-    if (written - read == Capacity) return false;
+    if (written - seen_read_ == Capacity) {  // looks full, so look again
+      seen_read_ = read_.load(std::memory_order_acquire);
+      if (written - seen_read_ == Capacity) return false;
+    }
     slots_[written & kMask] = item;
     written_.store(written + 1, std::memory_order_release);
     return true;
@@ -42,8 +44,10 @@ class RingBuffer {
   // Only the consumer thread may call this.
   bool pop(T& out) {
     const std::size_t read = read_.load(std::memory_order_relaxed);
-    const std::size_t written = written_.load(std::memory_order_acquire);
-    if (written == read) return false;
+    if (read == seen_written_) {  // looks empty, so look again
+      seen_written_ = written_.load(std::memory_order_acquire);
+      if (read == seen_written_) return false;
+    }
     out = slots_[read & kMask];
     read_.store(read + 1, std::memory_order_release);
     return true;
@@ -54,10 +58,21 @@ class RingBuffer {
 
   std::array<T, Capacity> slots_{};
 
-  // Both only go up. alignas keeps them 128 bytes apart, so the two threads
-  // don't fight over the same piece of CPU cache.
-  alignas(128) std::atomic<std::size_t> written_{0};  // items ever pushed. Only push() changes it.
-  alignas(128) std::atomic<std::size_t> read_{0};     // items ever popped. Only pop() changes it.
+  // The two counters only go up. Each side also remembers the other side's counter from the
+  // last time it looked. An old number is safe: it can only make the line look fuller to
+  // push and emptier to pop than it is, and then they look again. Looking is slow, because
+  // the number has to come from the other CPU core.
+  //
+  // alignas keeps the two groups 128 bytes apart, so the threads don't fight over the same
+  // piece of CPU cache.
+
+  // Only push() changes these.
+  alignas(128) std::atomic<std::size_t> written_{0};  // items ever pushed
+  std::size_t seen_read_ = 0;                         // read_, when push() last looked
+
+  // Only pop() changes these.
+  alignas(128) std::atomic<std::size_t> read_{0};  // items ever popped
+  std::size_t seen_written_ = 0;                   // written_, when pop() last looked
 };
 
 }  // namespace velaire

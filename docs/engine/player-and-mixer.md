@@ -19,7 +19,7 @@ This thread never allocates, locks or prints. Each of those can take an unknown 
 
 ## What it costs
 
-The song and 16 hitsounds take 3.8 us at p99, in WASM. The limit is 2,667 us. All the numbers are
+The song and 16 hitsounds take 3.7 us at p99, in WASM. The limit is 2,667 us. All the numbers are
 in [benchmarks](../results/benchmarks.md).
 
 [Back to the engine overview](README.md)

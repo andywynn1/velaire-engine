@@ -26,7 +26,7 @@ std::vector<std::vector<float>> onset_strengths(const std::vector<float>& sample
                                                 const std::vector<float>& highest_hz) {
   const std::int64_t length = static_cast<std::int64_t>(samples.size());
   const std::int64_t hop = sample_rate / kStepsPerSecond;  // samples per step
-  const Fft fft(kChunkSize);
+  RealFft fft(kChunkSize);
 
   // Fades each chunk in and out. Without this, the hard cut at the edges of a chunk
   // looks like a sound of its own.
@@ -44,7 +44,8 @@ std::vector<std::vector<float>> onset_strengths(const std::vector<float>& sample
   }
   std::vector<std::vector<float>> now = before;
 
-  std::vector<Complex> chunk(kChunkSize);
+  std::vector<float> chunk(kChunkSize);
+  std::vector<Complex> waves(kChunkSize / 2 + 1);
   std::vector<float> loudness(kChunkSize / 2 + 1);
   std::vector<std::vector<float>> strengths(highest_hz.size());
 
@@ -54,9 +55,9 @@ std::vector<std::vector<float>> onset_strengths(const std::vector<float>& sample
       const bool in_song = from >= 0 && from < length;
       chunk[i] = in_song ? samples[from] * fade[i] : 0.0f;
     }
-    fft.run(chunk);
+    fft.run(chunk, waves);
     // The log makes quiet sounds count too, which is closer to how we hear.
-    for (std::size_t k = 0; k < loudness.size(); ++k) loudness[k] = std::log1p(std::abs(chunk[k]));
+    for (std::size_t k = 0; k < loudness.size(); ++k) loudness[k] = std::log1p(std::abs(waves[k]));
     for (std::size_t n = 0; n < strengths.size(); ++n) {
       std::copy_n(loudness.begin(), now[n].size(), now[n].begin());
       strengths[n].push_back(total_rise(before[n], now[n]));

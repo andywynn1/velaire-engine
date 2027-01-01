@@ -115,6 +115,15 @@ TEST(ReplayPlay, RefusesAReplayThatDoesNotFit) {
   }
 }
 
+// A file can hold any 64-bit time, so far-off ones have to be refused.
+TEST(ReplayPlay, RefusesTimesMoreThanADayAway) {
+  Replay late = perfect_replay(), early = perfect_replay();
+  late.events.back().time_us = velaire::kMaxTimeUs + 1;
+  early.events.front().time_us = -velaire::kMaxTimeUs - 1;
+  EXPECT_EQ(play_replay(kChart, late), std::nullopt);
+  EXPECT_EQ(play_replay(kChart, early), std::nullopt);
+}
+
 TEST(ReplayPlay, TheLogHasEveryJudgmentWithItsTiming) {
   using enum JudgedNote::Part;
   Replay replay = perfect_replay();

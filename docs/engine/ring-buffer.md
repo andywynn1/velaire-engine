@@ -23,6 +23,9 @@ flowchart LR
 - The size is a power of two, so `count & (Capacity - 1)` finds the slot.
 - `alignas(128)` keeps the counters on different cache lines, so the threads don't slow each
   other down.
+- Each side remembers the other side's counter and only reads the real one when the buffer looks
+  full or empty. An old number is safe: it can only make the buffer look fuller or emptier than
+  it is, and then that side looks again.
 
 The page sends three commands through it: play a hitsound, set the song volume, and set the
 hitsound volume. If 64 are already waiting, the new one is dropped, because the audio thread is
@@ -30,9 +33,17 @@ stuck by then anyway.
 
 ## What it costs
 
-A command takes about 61 ns to get from one thread to the other. The same queue with a mutex takes
-about 1,860 ns. That is native C++ on an M2 Pro, with both threads checking nonstop. In the game the
-audio thread looks once per block, so there a command waits up to 2.67 ms.
+| Native C++ on an M2 Pro, one run | This buffer | First version | With a mutex |
+| --- | --- | --- | --- |
+| Commands per second | 155.0 million | 29.1 million | 2.3 million |
+| One way between two threads | 55 ns | 86 ns | 2,611 ns |
+
+The first version read both counters on every call. Remembering the other side's counter made the
+buffer 5.3x faster when both threads run flat out. The time for one command changes more from run
+to run: an earlier run of the first version took 61 ns.
+
+Both threads check nonstop in this test. In the game the audio thread looks once per block, so there
+a command waits up to 2.67 ms.
 
 `bash scripts/ring_bench.sh` measures it. All the numbers are in
 [ring buffer latency](../results/ring-buffer.md).

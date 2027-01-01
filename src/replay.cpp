@@ -90,12 +90,11 @@ bool replay_fits(const Chart& chart, const Replay& replay) {
   if (replay.ruleset_version != kRulesetVersion) return false;
   if (replay.chart_hash != hash_chart(chart)) return false;
 
-  constexpr std::int64_t kDayUs = 24LL * 60 * 60 * 1'000'000;
-  std::int64_t previous_us = -kDayUs;
+  std::int64_t previous_us = -kMaxTimeUs;
   std::vector<bool> is_down(chart.lane_count, false);
   for (const ReplayEvent& event : replay.events) {
     if (event.lane < 0 || event.lane >= chart.lane_count) return false;
-    if (event.time_us < previous_us || event.time_us > kDayUs) return false;
+    if (event.time_us < previous_us || event.time_us > kMaxTimeUs) return false;
     previous_us = event.time_us;
 
     const bool is_press = event.action == KeyAction::Press;

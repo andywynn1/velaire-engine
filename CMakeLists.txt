@@ -20,6 +20,7 @@ add_library(velaire_engine STATIC
   src/mixer.cpp
   src/onset.cpp
   src/player.cpp
+  src/real_fft.cpp
   src/replay.cpp
   src/score.cpp
   src/song_analysis.cpp
@@ -41,6 +42,9 @@ target_compile_options(velaire_bench PRIVATE -Wall -Wextra -Wpedantic)
 
 # Browser build: compile the engine to WASM and stop here. The other tests run natively.
 if(EMSCRIPTEN)
+  # RealFft works on four numbers at once. Every browser since Safari 16.4 (2023) can do that.
+  set_source_files_properties(src/real_fft.cpp PROPERTIES COMPILE_OPTIONS -msimd128)
+
   # Where the .wasm files go. Point it at your web code with -DVELAIRE_WASM_DIR=...
   set(VELAIRE_WASM_DIR ${CMAKE_BINARY_DIR}/wasm CACHE PATH "Where the .wasm files go")
 
@@ -130,6 +134,25 @@ if(EMSCRIPTEN)
     SUFFIX .wasm
     RUNTIME_OUTPUT_DIRECTORY ${VELAIRE_WASM_DIR}
   )
+  return()
+endif()
+
+# Feeds broken replay files to the engine, with checks for bad memory use and undefined
+# behavior. Run it with scripts/fuzz.sh. This build makes only the fuzzer.
+option(VELAIRE_FUZZ "Build the replay fuzzer and nothing else" OFF)
+if(VELAIRE_FUZZ)
+  set(rules src/chart.cpp src/judge.cpp src/matcher.cpp src/replay.cpp src/score.cpp)
+  add_executable(velaire_fuzz_replay fuzz/fuzz_main.cpp fuzz/replay_fuzz.cpp ${rules})
+  target_include_directories(velaire_fuzz_replay PRIVATE include)
+  target_compile_options(velaire_fuzz_replay PRIVATE -Wall -Wextra -O1 -g
+    -fsanitize=address,undefined -fno-sanitize-recover=all)
+  target_link_options(velaire_fuzz_replay PRIVATE -fsanitize=address,undefined)
+  # Only the engine's own branches count as new paths, not the fuzzer's.
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    set_source_files_properties(${rules} PROPERTIES COMPILE_OPTIONS -fsanitize-coverage=trace-pc)
+  else()
+    set_source_files_properties(${rules} PROPERTIES COMPILE_OPTIONS -fsanitize-coverage=edge,trace-pc-guard)
+  endif()
   return()
 endif()
 
