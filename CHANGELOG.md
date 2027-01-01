@@ -2,7 +2,7 @@
 
 Every version of the game, newest first. **Game** is the website, and its code is private. **Engine** is the C++ in this repo. Most updates only change the game.
 
-## Next version
+## 1.0.6 (January 1, 2027)
 
 **Engine**
 - 10 million random games ended the same in native C++ and in WebAssembly, down to every judgment.
