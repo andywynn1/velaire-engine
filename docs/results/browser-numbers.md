@@ -38,6 +38,20 @@ The same C++ mixer, with and without shared memory.
 Shared memory did not make hitsounds faster. It did stop the dropouts while loading, because
 the page copies the song now and the audio thread doesn't have to stop.
 
+## Key press to speaker
+
+Measured on January 1, 2027 in Chrome 159 on the same computer, with the MacBook's own speakers and 100
+real key presses. Chrome reported a base latency of 5.33 ms and an output latency of 32.00 ms.
+
+| Measurement (ms) | p50 | p99 | max |
+| --- | --- | --- | --- |
+| Key press to my code | 3.365 | 9.470 | 9.815 |
+| My code to speaker | 30.970 | 33.229 | 33.257 |
+| Key press to speaker | 34.314 | 40.896 | 41.890 |
+
+These are the times that Chrome reports. I did not check them with a microphone. The same test
+[without a browser](../engine/native-audio.md) has a median of 21.9 ms.
+
 ## A full song
 
 One 4 minute song with 1,228 key presses.

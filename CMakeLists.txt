@@ -35,6 +35,17 @@ add_executable(velaire_replay_check tests/replay_check.cpp)
 target_link_libraries(velaire_replay_check PRIVATE velaire_engine)
 add_test(NAME ReplayCheck COMMAND velaire_replay_check)
 
+# Plays as many random games as you ask for. scripts/many_games.sh builds it for your
+# computer and for WASM, and compares every game.
+add_executable(velaire_many_games tests/many_games.cpp)
+target_link_libraries(velaire_many_games PRIVATE velaire_engine)
+target_compile_options(velaire_many_games PRIVATE -Wall -Wextra -Wpedantic)
+
+# Times the server's whole check of one replay. Run it with scripts/replay_bench.sh.
+add_executable(velaire_replay_bench bench/replay_bench.cpp bench/bench.cpp)
+target_link_libraries(velaire_replay_bench PRIVATE velaire_engine)
+target_compile_options(velaire_replay_bench PRIVATE -Wall -Wextra -Wpedantic)
+
 # Times the engine. Run it with scripts/bench.sh, which turns optimization on.
 add_executable(velaire_bench bench/main.cpp bench/bench.cpp)
 target_link_libraries(velaire_bench PRIVATE velaire_engine)
@@ -50,6 +61,8 @@ if(EMSCRIPTEN)
 
   target_link_options(velaire_replay_check PRIVATE -sENVIRONMENT=node)  # ctest runs it with Node
   target_link_options(velaire_bench PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH)
+  target_link_options(velaire_many_games PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH)
+  target_link_options(velaire_replay_bench PRIVATE -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH)
 
   add_executable(velaire_wasm wasm/judge_wasm.cpp wasm/game_wasm.cpp)
   target_link_libraries(velaire_wasm PRIVATE velaire_engine)
@@ -166,6 +179,25 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(googletest)
 
+# The parts of the native program that don't need a Mac, so Linux can test them too.
+add_library(velaire_live STATIC native/live_mixer.cpp native/tick.cpp)
+target_include_directories(velaire_live PUBLIC native)
+target_link_libraries(velaire_live PUBLIC velaire_engine)
+target_compile_options(velaire_live PRIVATE -Wall -Wextra -Wpedantic)
+
+# The engine as a Mac program, with sound straight from CoreAudio. Run it with scripts/native.sh.
+if(APPLE)
+  enable_language(OBJCXX)
+  add_executable(velaire_native
+    native/main.cpp native/mac_audio.cpp native/key_window.mm native/mic_permission.mm bench/bench.cpp)
+  target_include_directories(velaire_native PRIVATE bench)
+  target_compile_options(velaire_native PRIVATE -Wall -Wextra)
+  set_source_files_properties(native/key_window.mm native/mic_permission.mm
+    PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+  target_link_libraries(velaire_native PRIVATE velaire_live
+    "-framework AVFoundation" "-framework AudioToolbox" "-framework Cocoa" "-framework CoreAudio" "-framework CoreFoundation")
+endif()
+
 # The test program: our tests + the engine + GoogleTest's main().
 add_executable(velaire_tests
   bench/bench.cpp
@@ -177,6 +209,7 @@ add_executable(velaire_tests
   tests/fft_test.cpp
   tests/hold_test.cpp
   tests/judge_test.cpp
+  tests/live_mixer_test.cpp
   tests/matcher_test.cpp
   tests/mixer_test.cpp
   tests/onset_test.cpp
@@ -188,7 +221,7 @@ add_executable(velaire_tests
   tests/tempo_map_test.cpp
 )
 target_include_directories(velaire_tests PRIVATE bench)
-target_link_libraries(velaire_tests PRIVATE velaire_engine GTest::gtest_main)
+target_link_libraries(velaire_tests PRIVATE velaire_live GTest::gtest_main)
 
 include(GoogleTest)
 gtest_discover_tests(velaire_tests)
@@ -209,5 +242,5 @@ add_executable(velaire_alloc_tests
   tests/alloc_counter.cpp
   tests/alloc_test.cpp
 )
-target_link_libraries(velaire_alloc_tests PRIVATE velaire_engine GTest::gtest_main)
+target_link_libraries(velaire_alloc_tests PRIVATE velaire_live GTest::gtest_main)
 gtest_discover_tests(velaire_alloc_tests)

@@ -5,6 +5,13 @@ Every version of the game, newest first. **Game** is the website, and its code i
 ## Next version
 
 **Engine**
+- 10 million random games ended the same in native C++ and in WebAssembly, down to every judgment.
+- The hash of a chart is faster and gives the same number, so the C++ checks 1.3x as many replays a second.
+- A native Mac version plays the same mixer without a browser. The median key press to speaker is 21.9 ms, and 34.3 ms in Chrome, both as reported by the system. The game itself still runs in the browser.
+
+## 1.0.5, performance fixes (December 31, 2026)
+
+**Engine**
 - The ring buffer passes 5.3x as many commands a second, because each side remembers the other side's counter.
 - A new FFT with SIMD is 9.7x faster natively and 19x faster in WebAssembly. The beats and charts it leads to are the same.
 - A fuzzer feeds broken replay files to the replay code. It found one bug, and note times more than a day from the song start are refused now.

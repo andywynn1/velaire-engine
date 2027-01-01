@@ -1,6 +1,7 @@
 #include "velaire/replay.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 
@@ -14,16 +15,31 @@ namespace {
 // Mixes one number into a hash, one byte at a time. This is FNV-1a, a small
 // public hash. Both constants come from its definition.
 constexpr std::uint64_t kHashStart = 14695981039346656037u;
+constexpr std::uint64_t kHashPrime = 1099511628211u;
+
+// kZeroBytes[n] is the prime multiplied by itself n times.
+constexpr std::array<std::uint64_t, 9> kZeroBytes = [] {
+  std::array<std::uint64_t, 9> powers{1};
+  for (std::size_t n = 1; n < powers.size(); ++n) powers[n] = powers[n - 1] * kHashPrime;
+  return powers;
+}();
+
+// The plain way does all 8 bytes. But most numbers in a chart are small, so their
+// high bytes are 0, and a 0 byte only multiplies the hash by the prime. This stops
+// at the last byte that isn't 0 and does the rest in one multiply. Same hash.
 std::uint64_t mix(std::uint64_t hash, std::int64_t number) {
-  const auto bits = static_cast<std::uint64_t>(number);
-  for (int shift = 0; shift < 64; shift += 8) {
-    hash ^= (bits >> shift) & 0xFF;
-    hash *= 1099511628211u;
+  auto bits = static_cast<std::uint64_t>(number);
+  std::size_t zero_bytes = 8;
+  for (; bits != 0; bits >>= 8) {
+    hash ^= bits & 0xFF;
+    hash *= kHashPrime;
+    --zero_bytes;
   }
-  return hash;
+  return hash * kZeroBytes[zero_bytes];
 }
 
 constexpr std::uint8_t kMagic[] = {'V', 'R', 'P', 'L'};  // the first 4 bytes of every file
+constexpr std::uint64_t kEventBytes = 10;  // one event: time 8, lane 1, action 1
 
 // Adds numbers to the end of a list of bytes, lowest byte first.
 struct ByteWriter {
@@ -157,8 +173,12 @@ std::optional<Replay> load_replay(const std::vector<std::uint8_t>& bytes) {
   replay.result.max_combo = static_cast<int>(in.take(4));
   for (int& count : replay.result.counts) count = static_cast<int>(in.take(4));
 
+  // The file must hold exactly as many events as it says. Checking that first means a
+  // broken file can't ask for lots of memory, and the list never has to grow.
   const std::uint64_t event_count = in.take(4);
-  for (std::uint64_t i = 0; i < event_count && in.ok; ++i) {
+  if (!in.ok || bytes.size() - in.next != event_count * kEventBytes) return std::nullopt;
+  replay.events.reserve(static_cast<std::size_t>(event_count));
+  for (std::uint64_t i = 0; i < event_count; ++i) {
     ReplayEvent event;
     event.time_us = static_cast<std::int64_t>(in.take(8));
     event.lane = static_cast<int>(in.take(1));
@@ -168,7 +188,6 @@ std::optional<Replay> load_replay(const std::vector<std::uint8_t>& bytes) {
     replay.events.push_back(event);
   }
 
-  if (!in.ok || in.next != bytes.size()) return std::nullopt;
   return replay;
 }
 

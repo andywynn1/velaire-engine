@@ -15,6 +15,7 @@
 - [Clock](engine/clock.md)
 - [Player and mixer](engine/player-and-mixer.md)
 - [Ring buffer](engine/ring-buffer.md)
+- [Native audio on a Mac](engine/native-audio.md)
 - [Judging](engine/judging.md)
 - [Score](engine/score.md)
 - [Replays](engine/replays.md)
@@ -28,6 +29,9 @@
 **Results**
 - [Engine benchmarks](results/benchmarks.md)
 - [Ring buffer latency](results/ring-buffer.md)
+- [10 million random games, native and WASM](results/many-games.md)
+- [Replay checks a second](results/replay-checks.md)
+- [Sound without a browser](results/native-audio.md)
 - [Numbers from the browser](results/browser-numbers.md)
 - [Beat detection on 40 songs](results/beat-test.md)
 - [What didn't work](what-didnt-work.md)

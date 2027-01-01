@@ -5,6 +5,7 @@
 #include <array>
 #include <vector>
 
+#include "live_mixer.hpp"
 #include "velaire/matcher.hpp"
 #include "velaire/mixer.hpp"
 #include "velaire/player.hpp"
@@ -107,4 +108,21 @@ TEST(AllocMixer, PlayingHitsoundsAsksForNoMemory) {
 
   EXPECT_EQ(left[0], 0.75f);  // the song and two hitsounds
   EXPECT_EQ(after - before, 0);
+}
+
+TEST(AllocLiveMixer, FillingABlockAsksForNoMemory) {
+  const std::vector<float> song(48'000, 0.1f);
+  const std::vector<float> hitsound(1'920, 0.1f);
+  static velaire::LiveMixer live;
+  live.load_song(song.data(), song.data(), 48'000, 48'000);
+  live.load_hitsound(hitsound.data(), 1'920);
+  std::array<float, 2 * 64> out{};
+  std::int64_t speaker_ns = 0;
+  const long before = allocation_count();
+  for (int block = 0; block < 1'000; ++block) {  // past the end of the song
+    live.push({.type = velaire::CommandType::PlayHitsound});
+    live.fill(out.data(), 2, 64, block);
+    live.next_hit(speaker_ns);
+  }
+  EXPECT_EQ(allocation_count() - before, 0);
 }

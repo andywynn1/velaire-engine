@@ -58,14 +58,35 @@ bash scripts/bench.sh
 This runs the native build and, with Emscripten installed, the WASM build. It overwrites
 [results/benchmarks.md](results/benchmarks.md) with numbers from your computer.
 
+```
+bash scripts/replay_bench.sh
+```
+
+This times the whole check that the server does with a posted replay.
+
+## Run it without a browser
+
+This needs a Mac.
+
+```
+bash scripts/native.sh play song.mp3     plays a song, and every key makes a hitsound
+bash scripts/native.sh silent            measures every buffer size, with no sound
+bash scripts/native.sh keys              measures 100 key presses
+bash scripts/native.sh mic               checks the times with the microphone
+```
+
+The last three save their numbers in [results/native-audio.md](results/native-audio.md). The
+[native audio page](engine/native-audio.md) says how it works.
+
 ## Where things are
 
 | Folder | What is in it |
 | --- | --- |
 | `include/velaire/` | The headers. Each one explains its rules in comments. |
 | `src/` | The code |
-| `tests/` | GoogleTest tests, the replay check and the allocation check |
+| `native/` | The Mac program that plays and measures sound without a browser |
+| `tests/` | GoogleTest tests, the replay checks and the allocation check |
 | `bench/` | The benchmarks |
 | `wasm/` | The functions that JavaScript can call |
-| `scripts/` | Runs the benchmarks, and tests the beat detection on osu! maps |
+| `scripts/` | Runs the benchmarks and the fuzzer, compares native with WASM, and tests the beat detection on osu! maps |
 | `docs/` | You are here |

@@ -2,6 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <vector>
+
 #include "velaire/matcher.hpp"
 
 using velaire::Chart;
@@ -69,6 +72,43 @@ TEST(ReplayHash, AnyChangeGivesADifferentHash) {
   lanes.lane_count = 6;
   for (const Chart& changed : {lane, time, duration, shorter, lanes}) {
     EXPECT_NE(hash_chart(changed), hash_chart(kChart));
+  }
+}
+
+// hash_chart takes a shortcut for bytes that are 0. This is the plain FNV-1a, one byte at a
+// time. Saved replays and leaderboards hold these hashes, so the two must never differ.
+TEST(ReplayHash, TheShortcutGivesThePlainFnv1aHash) {
+  const auto plain_hash = [](const Chart& chart) {
+    std::uint64_t hash = 14695981039346656037u;
+    const auto mix = [&](std::int64_t number) {
+      for (int shift = 0; shift < 64; shift += 8) {
+        hash ^= (static_cast<std::uint64_t>(number) >> shift) & 0xFF;
+        hash *= 1099511628211u;
+      }
+    };
+    mix(chart.lane_count);
+    for (const velaire::Note& note : chart.notes) {
+      mix(note.lane);
+      mix(note.time_us);
+      mix(note.duration_us);
+    }
+    return hash;
+  };
+  // Zero bytes at the end, in the middle and nowhere (a negative number has none).
+  for (std::int64_t time_us : {0LL, 1LL, 255LL, 256LL, 65'536LL, 16'777'217LL, 86'400'000'000LL, -1LL, -256LL}) {
+    const Chart chart{.notes = {{.lane = 3, .time_us = time_us, .duration_us = 70'000}}};
+    EXPECT_EQ(hash_chart(chart), plain_hash(chart)) << time_us;
+  }
+  EXPECT_EQ(hash_chart(kChart), plain_hash(kChart));
+}
+
+TEST(ReplayFile, AFileWithTheWrongEventCountIsRefused) {
+  // The count is the 4 bytes before the events.
+  const Replay replay = perfect_replay();
+  for (int change : {-1, 1}) {
+    std::vector<std::uint8_t> bytes = save_replay(replay);
+    bytes[bytes.size() - replay.events.size() * 10 - 4] += static_cast<std::uint8_t>(change);
+    EXPECT_FALSE(load_replay(bytes)) << change;
   }
 }
 

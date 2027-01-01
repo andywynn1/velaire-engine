@@ -21,6 +21,7 @@ flowchart LR
 | [Clock](clock.md) | Turns the time of a key press into a place in the song |
 | [Player and mixer](player-and-mixer.md) | Fills the next block of sound before it is due |
 | [Ring buffer](ring-buffer.md) | Sends commands to the audio thread without a lock |
+| [Native audio on a Mac](native-audio.md) | Plays the same mixer without a browser, and measures the delay |
 | [Judging](judging.md) | Decides which note a press belongs to, and how good it was |
 | [Score](score.md) | Turns judgments into a number from 0 to 1,000,000 |
 | [Replays](replays.md) | Saves a game and plays it again with the same result |
