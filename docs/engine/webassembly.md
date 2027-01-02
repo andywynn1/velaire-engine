@@ -14,7 +14,8 @@ that border, and they hold no game rules.
 | `velaire.wasm` | The page | Clock, judging, score, replays |
 | `velaire_player_shared.wasm` | The page and the audio thread, on the same memory | Song, mixer, ring buffer |
 | `velaire_player.wasm` | The audio thread | Backup for pages that can't share memory |
-| `velaire_beat.wasm` | A worker | Beats, hits, and levels for the lights |
+| `velaire_beat_threads.wasm` | A worker and its helpers, on the same memory | Beats and hits, on several cores |
+| `velaire_beat.wasm` | A worker | Levels for the lights, and the backup for beats and hits |
 | `velaire_verify.wasm` | The server | Checks a replay and works out its score |
 | Native build | Your computer | Tests and benchmarks |
 

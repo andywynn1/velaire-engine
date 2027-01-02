@@ -2,6 +2,14 @@
 
 Every version of the game, newest first. **Game** is the website, and its code is private. **Engine** is the C++ in this repo. Most updates only change the game.
 
+## 1.0.7 (January 2, 2027)
+
+**Game**
+- Finding the beat of a song you import uses several CPU cores, so it takes less time.
+
+**Engine**
+- Song analysis can share its work between threads. With 10 threads on an M2 Pro it is 5.6x as fast natively and 5.7x in WebAssembly. The beats and hits are the same to the last bit.
+
 ## 1.0.6 (January 1, 2027)
 
 **Engine**

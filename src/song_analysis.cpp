@@ -5,6 +5,7 @@
 #include <cstddef>
 
 #include "velaire/onset.hpp"
+#include "velaire/workers.hpp"
 
 namespace velaire {
 namespace {
@@ -51,11 +52,13 @@ void scale(std::vector<Hit>& hits, float Hit::*number) {
 
 }  // namespace
 
-SongAnalysis analyze_song(const std::vector<float>& samples, int sample_rate) {
+SongAnalysis analyze_song(const std::vector<float>& samples, int sample_rate, int threads) {
+  Workers workers(threads);
   // The rise up to 150 Hz minus the rise up to 30 Hz is the rise in between.
   const auto rises = onset_strengths(
       samples, sample_rate,
-      {kAllHz, kBassHz, kBassFrom, kBassTo, kMiddleFrom, kMiddleTo, kHighsFrom, kHighsTo});
+      {kAllHz, kBassHz, kBassFrom, kBassTo, kMiddleFrom, kMiddleTo, kHighsFrom, kHighsTo},
+      workers);
   const auto between = [&](std::size_t from, std::size_t to) {
     std::vector<float> rise(rises[to].size());
     for (std::size_t t = 0; t < rise.size(); ++t) {
@@ -82,7 +85,7 @@ SongAnalysis analyze_song(const std::vector<float>& samples, int sample_rate) {
   scale(song.hits, &Hit::middle);
   scale(song.hits, &Hit::highs);
 
-  song.tempo = find_tempo_map({.all = all, .bass = rises[1], .middle = middle});
+  song.tempo = find_tempo_map({.all = all, .bass = rises[1], .middle = middle}, workers);
   if (song.tempo.empty()) song.hits.clear();
   return song;
 }

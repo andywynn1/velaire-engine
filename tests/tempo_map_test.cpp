@@ -6,12 +6,16 @@
 #include <cstdint>
 #include <vector>
 
-using velaire::find_tempo_map;
 using velaire::main_bpm;
 using velaire::SongRises;
 using velaire::TempoPart;
 
 namespace {
+
+std::vector<TempoPart> find_tempo_map(const SongRises& song) {
+  velaire::Workers alone(1);
+  return velaire::find_tempo_map(song, alone);
+}
 
 // Adds a hit on every beat from one step up to another. As in a real song, a hit spills
 // into the steps next to it.

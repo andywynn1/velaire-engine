@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "velaire/workers.hpp"
+
 namespace velaire {
 
 // A stretch of the song with one speed. There is a beat at start_us, and then one every
@@ -35,8 +37,9 @@ struct SongRises {
 //   5. Check every few seconds how much better the grid fits than one that is a bit too slow
 //      or too fast. That says how sure we are.
 //
-// Empty when the song has no hits.
-std::vector<TempoPart> find_tempo_map(const SongRises& rises);
+// Empty when the song has no hits. The workers share the tries, and the answer is the same
+// with any number of them.
+std::vector<TempoPart> find_tempo_map(const SongRises& rises, Workers& workers);
 
 // The speed that covers the most time, for the BPM next to the title. 0 for no parts.
 double main_bpm(const std::vector<TempoPart>& tempo, std::int64_t length_us);

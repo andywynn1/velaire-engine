@@ -26,7 +26,7 @@ struct SongAnalysis {
 };
 
 // Listens to a whole song. `samples` is one channel, so mix left and right together first.
-// The same samples always give the same answer.
-SongAnalysis analyze_song(const std::vector<float>& samples, int sample_rate);
+// The same samples always give the same answer, with any number of threads.
+SongAnalysis analyze_song(const std::vector<float>& samples, int sample_rate, int threads = 1);
 
 }  // namespace velaire

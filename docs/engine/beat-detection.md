@@ -2,7 +2,7 @@
 
 **Job:** find every beat and every sound start in a finished recording.
 
-**Code:** [`include/velaire/song_analysis.hpp`](../../include/velaire/song_analysis.hpp) · [`src/fft.cpp`](../../src/fft.cpp) · [`src/real_fft.cpp`](../../src/real_fft.cpp) · [`src/onset.cpp`](../../src/onset.cpp) · [`src/beat_detect.cpp`](../../src/beat_detect.cpp) · [`src/tempo_map.cpp`](../../src/tempo_map.cpp) · [`src/song_analysis.cpp`](../../src/song_analysis.cpp)
+**Code:** [`include/velaire/song_analysis.hpp`](../../include/velaire/song_analysis.hpp) · [`src/fft.cpp`](../../src/fft.cpp) · [`src/real_fft.cpp`](../../src/real_fft.cpp) · [`src/onset.cpp`](../../src/onset.cpp) · [`src/beat_detect.cpp`](../../src/beat_detect.cpp) · [`src/tempo_map.cpp`](../../src/tempo_map.cpp) · [`src/song_analysis.cpp`](../../src/song_analysis.cpp) · [`src/workers.cpp`](../../src/workers.cpp)
 
 [How it finds the beat](../walkthroughs/finding-the-beat.md) explains the steps. This page has what
 you get back and how good it is.
@@ -29,6 +29,33 @@ at once (SIMD, NEON on a Mac and SIMD128 in WASM).
 | `RealFft` | 2.75 us | 3.9 us |
 
 `bash scripts/bench.sh` measures it. All the numbers are in [benchmarks](../results/benchmarks.md).
+
+## Threads
+
+A third argument says how many threads to use:
+
+```cpp
+velaire::SongAnalysis song = velaire::analyze_song(samples, 48'000, 8);
+```
+
+`Workers` is a small team of threads. It hands out the song in pieces of 2.56 seconds, and then
+the tempos to try one by one. Everyone takes the next piece when they are done with the last one,
+because a Mac has fast and slow cores and equal shares would make the fast ones wait.
+
+Each piece writes only to its own place, and the results are compared in order afterwards. So the
+answer is the same to the last bit with any number of threads. About 2% of the work can't be shared.
+
+In the browser each thread is a worker, and they all share one memory. The game uses one thread
+less than there are cores, from 2 to 8. If they can't start, one thread does it all.
+
+| 6 songs on an M2 Pro, 6 fast and 4 slow cores | 1 thread | 4 threads | 8 threads | 10 threads |
+| --- | ---: | ---: | ---: | ---: |
+| Native C++ | 1,120 ms | 328 ms (3.4x) | 219 ms (5.1x) | 202 ms (5.6x) |
+| WASM in Node | 1,544 ms | 430 ms (3.6x) | 281 ms (5.5x) | 272 ms (5.7x) |
+
+After 6 threads the slow cores join in, so each one adds less. Decoding the MP3 and making the
+charts are not in these times. [Every song is here](../results/song-analysis.md), and
+`bash scripts/analysis_bench.sh a.mp3 b.mp3` measures your own.
 
 ## Results
 

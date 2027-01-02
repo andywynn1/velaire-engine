@@ -16,6 +16,7 @@ std::vector<float> levels;  // all of the bass, then the middle, then the highs
 std::vector<double> tempo;  // start in ms and BPM, for each part
 std::vector<double> sure;   // how sure we are of each part
 std::vector<double> hits;   // time in ms, strength, bass, middle and highs, for each hit
+int threads = 1;
 
 }  // namespace
 
@@ -25,12 +26,15 @@ extern "C" EMSCRIPTEN_KEEPALIVE float* velaire_beat_song_space(int count) {
   return samples.data();
 }
 
+// How many threads the next calls may use. Only velaire_beat_threads.wasm can have more than 1.
+extern "C" EMSCRIPTEN_KEEPALIVE void velaire_beat_use_threads(int count) { threads = count; }
+
 // The BPM of the song in that space, or the one that covers the most time. 0 when it has no hits at
 // all.
 extern "C" EMSCRIPTEN_KEEPALIVE double velaire_beat_bpm(int sample_rate) {
   const std::int64_t length_us =
       static_cast<std::int64_t>(samples.size()) * 1'000'000 / sample_rate;
-  return velaire::main_bpm(velaire::analyze_song(samples, sample_rate).tempo, length_us);
+  return velaire::main_bpm(velaire::analyze_song(samples, sample_rate, threads).tempo, length_us);
 }
 
 // Works out the levels of the song in that space. Returns how many steps each band has.
@@ -47,7 +51,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE const float* velaire_beat_levels() { return leve
 
 // Finds the beats and the hits of the song in that space. Returns how many tempo parts it has.
 extern "C" EMSCRIPTEN_KEEPALIVE int velaire_beat_analyze(int sample_rate) {
-  const velaire::SongAnalysis song = velaire::analyze_song(samples, sample_rate);
+  const velaire::SongAnalysis song = velaire::analyze_song(samples, sample_rate, threads);
   tempo.clear();
   sure.clear();
   for (const velaire::TempoPart& part : song.tempo) {

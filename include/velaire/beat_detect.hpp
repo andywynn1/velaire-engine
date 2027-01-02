@@ -2,6 +2,8 @@
 
 #include <vector>
 
+#include "velaire/workers.hpp"
+
 namespace velaire {
 
 // BPM is beats per minute. We only look for songs from 60 to 240 BPM.
@@ -26,11 +28,12 @@ double preference(double bpm);
 
 // How well every BPM fits, from 60.0 to 240.0 in steps of 0.1, so scores[i] belongs to
 // 60 + i / 10. Takes the output of keep_hits.
-std::vector<double> bpm_scores(const std::vector<float>& hits);
+std::vector<double> bpm_scores(const std::vector<float>& hits, Workers& workers);
 
 // The BPM whose beats line up best, to about 0.5. Takes the output of onset_strength.
 // Returns 0 when the song has no hits at all.
 double find_bpm(const std::vector<float>& strengths);
+double find_bpm(const std::vector<float>& strengths, Workers& workers);  // the same, shared out
 
 // The hit at a place between two steps, blended from the step before and after it.
 double hit_at(const std::vector<float>& hits, double place);

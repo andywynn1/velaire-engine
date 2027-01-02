@@ -25,9 +25,15 @@ add_library(velaire_engine STATIC
   src/score.cpp
   src/song_analysis.cpp
   src/tempo_map.cpp
+  src/workers.cpp
 )
 target_include_directories(velaire_engine PUBLIC include)
 target_compile_options(velaire_engine PRIVATE -Wall -Wextra -Wpedantic)
+# Song analysis can use several threads. WASM has a build of its own for that, further down.
+if(NOT EMSCRIPTEN)
+  find_package(Threads REQUIRED)
+  target_link_libraries(velaire_engine PUBLIC Threads::Threads)
+endif()
 
 # Plays 500 made-up games and checks the results against one known number. It is
 # built for your computer and for WASM, so both must give the same results.
@@ -107,6 +113,32 @@ if(EMSCRIPTEN)
   set_target_properties(velaire_beat_wasm PROPERTIES
     OUTPUT_NAME velaire_beat
     SUFFIX .wasm
+    RUNTIME_OUTPUT_DIRECTORY ${VELAIRE_WASM_DIR}
+  )
+
+  # The same again, but it can use several threads. Each one is a worker of its own, and
+  # velaire_beat_threads.js starts them. All threads share one memory, so every file has to be
+  # compiled with -pthread. That is why it doesn't link velaire_engine.
+  add_executable(velaire_beat_threads_wasm wasm/beat_wasm.cpp
+    src/bands.cpp src/beat_detect.cpp src/fft.cpp src/onset.cpp src/real_fft.cpp
+    src/song_analysis.cpp src/tempo_map.cpp src/workers.cpp)
+  target_include_directories(velaire_beat_threads_wasm PRIVATE include)
+  target_compile_options(velaire_beat_threads_wasm PRIVATE -Wall -Wextra -Wpedantic -pthread)
+  target_link_options(velaire_beat_threads_wasm PRIVATE
+    -pthread
+    --no-entry
+    -sMODULARIZE
+    -sEXPORT_ES6
+    -sENVIRONMENT=worker
+    -sALLOW_MEMORY_GROWTH
+    -sINITIAL_MEMORY=16mb     # this and the maximum must match the memory that the page makes
+    -sMAXIMUM_MEMORY=1gb
+    -sPTHREAD_POOL_SIZE=Module.helpers  # starts them before the C++ has to wait for them
+    -sINCOMING_MODULE_JS_API=mainScriptUrlOrBlob,locateFile,wasmMemory
+    -Wno-pthreads-mem-growth  # about slow JavaScript access, and only the C++ reads much
+  )
+  set_target_properties(velaire_beat_threads_wasm PROPERTIES
+    OUTPUT_NAME velaire_beat_threads
     RUNTIME_OUTPUT_DIRECTORY ${VELAIRE_WASM_DIR}
   )
 
@@ -219,6 +251,7 @@ add_executable(velaire_tests
   tests/score_test.cpp
   tests/song_analysis_test.cpp
   tests/tempo_map_test.cpp
+  tests/workers_test.cpp
 )
 target_include_directories(velaire_tests PRIVATE bench)
 target_link_libraries(velaire_tests PRIVATE velaire_live GTest::gtest_main)
@@ -232,10 +265,14 @@ target_link_libraries(velaire_beat_check PRIVATE velaire_engine)
 target_compile_options(velaire_beat_check PRIVATE -Wall -Wextra -Wpedantic)
 
 # Times the ring buffer against a queue with a mutex. Run it with scripts/ring_bench.sh.
-find_package(Threads REQUIRED)
 add_executable(velaire_ring_bench bench/ring_bench.cpp bench/bench.cpp)
-target_link_libraries(velaire_ring_bench PRIVATE velaire_engine Threads::Threads)
+target_link_libraries(velaire_ring_bench PRIVATE velaire_engine)
 target_compile_options(velaire_ring_bench PRIVATE -Wall -Wextra -Wpedantic)
+
+# Times the analysis of whole songs on 1, 2, 4 threads and so on. scripts/analysis_bench.sh runs it.
+add_executable(velaire_analysis_bench bench/analysis_bench.cpp bench/bench.cpp)
+target_link_libraries(velaire_analysis_bench PRIVATE velaire_engine)
+target_compile_options(velaire_analysis_bench PRIVATE -Wall -Wextra -Wpedantic)
 
 # A separate program, because it replaces new and delete for everything in it.
 add_executable(velaire_alloc_tests

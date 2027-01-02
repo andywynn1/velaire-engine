@@ -12,7 +12,9 @@
   it runs, and there were none. RealtimeSanitizer in Clang 20 found no malloc or lock in
   `LiveMixer::fill` on Linux, and it did catch a malloc I planted. I only read the few CoreAudio lines
   around it for locks.
-- **ThreadSanitizer** runs on the ring buffer tests and reports races that a normal run can miss.
+- **ThreadSanitizer** runs on the ring buffer tests and on the threads of the song analysis, and reports
+  races that a normal run can miss.
+- **Song analysis** has to give the same answer with 1, 2, 3 and 8 threads, to the last bit.
 - **Both FFTs** are checked against a slow DFT that is easy to read, the fast one with and without
   SIMD.
 - **A fuzzer** feeds broken replay files to the replay code, because the server gets those files from
@@ -49,7 +51,7 @@ GoogleTest tests do that.
 ```
 cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS=-fsanitize=thread
 cmake --build build-tsan --parallel --target velaire_tests
-ctest --test-dir build-tsan -R "^RingBuffer" --output-on-failure
+ctest --test-dir build-tsan -R "^(RingBuffer|Workers)" --output-on-failure
 ```
 
 ## Run the fuzzer yourself

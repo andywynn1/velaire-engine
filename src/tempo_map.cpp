@@ -69,38 +69,63 @@ struct Stretch {
 double line_gap(double bpm) { return steps_per_beat(bpm) / 2.0; }
 
 // Finds the best speed within `range` BPM of the one in `stretch`, and the best first line.
-Stretch fit(const std::vector<float>& level, Stretch stretch, double range, double step) {
-  double best_score = -1.0;
-  Stretch best = stretch;
-  const auto try_bpm = [&](double bpm, double needed) {
-    Stretch found = stretch;
-    found.bpm = bpm;
-    double found_score = -1.0;
+Stretch fit(const std::vector<float>& level, Stretch stretch, double range, double step,
+            Workers& workers) {
+  struct Try {
+    Stretch found;
+    double score = -1.0;
+  };
+  const auto try_bpm = [&](double bpm) {
+    Try result{.found = stretch};
+    result.found.bpm = bpm;
     for (int half_steps = 0; half_steps / 2.0 < line_gap(bpm); ++half_steps) {
       const double first = stretch.from + half_steps / 2.0;
       const double score = grid_score(level, 2.0 * bpm, first, stretch.to);
-      if (score > found_score) {
-        found_score = score;
-        found.first = first;
+      if (score > result.score) {
+        result.score = score;
+        result.found.first = first;
       }
     }
-    if (found_score > needed) {
-      best_score = found_score;
-      best = found;
-    }
+    return result;
   };
-  const int tries = static_cast<int>(std::lround(range / step));
-  for (int i = -tries; i <= tries; ++i) try_bpm(stretch.bpm + i * step, best_score);
+  const int reach = static_cast<int>(std::lround(range / step));
+  std::vector<Try> tries(static_cast<std::size_t>(2 * reach + 1));
+  workers.for_each(static_cast<int>(tries.size()), [&](int, int i) {
+    tries[i] = try_bpm(stretch.bpm + (i - reach) * step);
+  });
+  // Compared in order, and only after all of them are done. So a tie always goes to the same
+  // one, no matter which thread was faster.
+  Try best{.found = stretch};
+  for (const Try& one : tries) {
+    if (one.score > best.score) best = one;
+  }
 
   // Most music is made at a whole BPM, so that wins a close race.
-  const double whole = std::round(best.bpm);
-  if (std::abs(whole - stretch.bpm) <= range) try_bpm(whole, kWholeNumber * best_score);
-  return best;
+  const double whole = std::round(best.found.bpm);
+  if (std::abs(whole - stretch.bpm) <= range) {
+    const Try one = try_bpm(whole);
+    if (one.score > kWholeNumber * best.score) best = one;
+  }
+  return best.found;
 }
 
 // Every speed that fits some stretch of the song. The one that fits the whole song is first.
-std::vector<double> collect_speeds(const std::vector<float>& level, double song_bpm) {
+std::vector<double> collect_speeds(const std::vector<float>& level, double song_bpm,
+                                   Workers& workers) {
   const int size = static_cast<int>(level.size());
+
+  // How well every BPM fits each window.
+  std::vector<std::vector<double>> window_scores;
+  for (int from = 0; from < std::max(size - kWindow / 2, 1); from += kWindowHop) {
+    if (std::min(from + kWindow, size) - from < 500) break;  // too short to hear 4 slow beats
+    window_scores.emplace_back();
+  }
+  workers.for_each(static_cast<int>(window_scores.size()), [&](int, int w) {
+    Workers alone(1);  // each window is one job already
+    const int from = w * kWindowHop;
+    const int to = std::min(from + kWindow, size);
+    window_scores[w] = bpm_scores({level.begin() + from, level.begin() + to}, alone);
+  });
 
   // Windows in a row with about the same speed become one run.
   struct Run {
@@ -109,10 +134,10 @@ std::vector<double> collect_speeds(const std::vector<float>& level, double song_
     std::vector<double> bpms;
   };
   std::vector<Run> runs;
-  for (int from = 0; from < std::max(size - kWindow / 2, 1); from += kWindowHop) {
+  for (std::size_t w = 0; w < window_scores.size(); ++w) {
+    const std::vector<double>& scores = window_scores[w];
+    const int from = static_cast<int>(w) * kWindowHop;
     const int to = std::min(from + kWindow, size);
-    if (to - from < 500) break;  // too short to hear 4 slow beats
-    const std::vector<double> scores = bpm_scores({level.begin() + from, level.begin() + to});
     double best = 0.0;
     double best_score = 0.0;
     double usual = 0.0;  // the best one near the speed of the whole song
@@ -156,7 +181,7 @@ std::vector<double> collect_speeds(const std::vector<float>& level, double song_
     });
     if (is_pattern) continue;
     const bool is_long = run.to - run.from > 3'000;
-    bpm = fit(level, {run.from, run.to, bpm, 0.0}, 1.0, is_long ? 0.02 : 0.05).bpm;
+    bpm = fit(level, {run.from, run.to, bpm, 0.0}, 1.0, is_long ? 0.02 : 0.05, workers).bpm;
     const bool is_new = std::none_of(speeds.begin(), speeds.end(),
                                      [&](double other) { return close(bpm, other, kSameSpeed); });
     if (is_new) speeds.push_back(bpm);
@@ -385,8 +410,8 @@ double meeting_beat(const TempoPart& before, const Stretch& part) {
 }
 
 // How well the best grid of this speed fits the whole song.
-Stretch fit_song(const std::vector<float>& level, double bpm, double range) {
-  return fit(level, {0, static_cast<int>(level.size()), bpm, 0.0}, range, 0.01);
+Stretch fit_song(const std::vector<float>& level, double bpm, double range, Workers& workers) {
+  return fit(level, {0, static_cast<int>(level.size()), bpm, 0.0}, range, 0.01, workers);
 }
 
 double score(const std::vector<float>& level, const Stretch& part) {
@@ -395,14 +420,15 @@ double score(const std::vector<float>& level, const Stretch& part) {
 
 // Songs with triplets also line up with themselves at 4/3 or 2/3 of their speed. Then the
 // lines miss many hits, so another speed fits far better.
-double without_triplets(const std::vector<float>& level, double bpm) {
-  const double now = score(level, fit_song(level, bpm, 0.05));
+double without_triplets(const std::vector<float>& level, double bpm, Workers& workers) {
+  const double now = score(level, fit_song(level, bpm, 0.05, workers));
   double best = bpm;
   double most = 0.0;
   for (const double share : {3.0 / 4.0, 3.0 / 2.0}) {
     const double other = bpm * share;
     if (other < 60.0 || other > 240.0) continue;
-    const double better = score(level, fit_song(level, other, 0.05)) / std::max(now, 1e-9);
+    const double better =
+        score(level, fit_song(level, other, 0.05, workers)) / std::max(now, 1e-9);
     // In the songs where the speed was right, this stayed under 1.35.
     if (better > 1.6 && better > most) {
       most = better;
@@ -415,13 +441,17 @@ double without_triplets(const std::vector<float>& level, double bpm) {
 // How sure we are of the grid around each moment, one number every 4 seconds.
 constexpr int kSureWindow = 800;
 constexpr int kSureHop = 400;
-std::vector<double> how_sure(const std::vector<float>& level, const std::vector<TempoPart>& tempo) {
+std::vector<double> how_sure(const std::vector<float>& level, const std::vector<TempoPart>& tempo,
+                             Workers& workers) {
   const int size = static_cast<int>(level.size());
-  std::vector<double> doubts;
-  std::size_t p = 0;
-  for (int from = 0; from < std::max(size - kSureWindow / 2, 1); from += kSureHop) {
+  // One window every kSureHop steps, as long as it starts before this.
+  const int last_start = std::max(size - kSureWindow / 2, 1);
+  std::vector<double> doubts(static_cast<std::size_t>((last_start + kSureHop - 1) / kSureHop));
+  workers.for_each(static_cast<int>(doubts.size()), [&](int, int w) {
+    const int from = w * kSureHop;
     const int to = std::min(from + kSureWindow, size);
     const double middle = (from + to) / 2.0;
+    std::size_t p = 0;
     while (p + 1 < tempo.size() &&
            static_cast<double>(tempo[p + 1].start_us) / kUsPerStep <= middle) {
       ++p;
@@ -438,8 +468,8 @@ std::vector<double> how_sure(const std::vector<float>& level, const std::vector<
       }
     }
     // No hits at all says nothing, so that counts as an even fight.
-    doubts.push_back(wrong > 0.0 ? std::log(wrong / std::max(ours, 0.05) + 0.02) : 0.0);
-  }
+    doubts[w] = wrong > 0.0 ? std::log(wrong / std::max(ours, 0.05) + 0.02) : 0.0;
+  });
   std::vector<double> sure;
   for (int i = 0; i < static_cast<int>(doubts.size()); ++i) {
     const int first = std::max(i - 1, 0);
@@ -454,9 +484,9 @@ std::vector<double> how_sure(const std::vector<float>& level, const std::vector<
 
 // Fills in `sure`, and gives a stretch we are less sure of its own part.
 std::vector<TempoPart> split_by_sure(const std::vector<float>& level,
-                                     const std::vector<TempoPart>& tempo) {
+                                     const std::vector<TempoPart>& tempo, Workers& workers) {
   constexpr double kDoubtful = 0.7;
-  const std::vector<double> sure = how_sure(level, tempo);
+  const std::vector<double> sure = how_sure(level, tempo, workers);
   const int count = static_cast<int>(sure.size());
 
   // One doubtful moment alone can be a break in the drums, so it takes two in a row.
@@ -507,18 +537,19 @@ std::vector<TempoPart> split_by_sure(const std::vector<float>& level,
 
 }  // namespace
 
-std::vector<TempoPart> find_tempo_map(const SongRises& rises) {
+std::vector<TempoPart> find_tempo_map(const SongRises& rises, Workers& workers) {
   const std::vector<float> all = keep_hits(rises.all);
   const std::vector<float> bass = keep_hits(rises.bass);
   const std::vector<float> middle = keep_hits(rises.middle);
-  const double rough_bpm = find_bpm(rises.all);
+  const double rough_bpm = find_bpm(rises.all, workers);
   if (rough_bpm == 0.0) return {};
 
   const std::vector<float> level = level_out(all);
-  const double song_bpm = without_triplets(level, fit_song(level, rough_bpm, 0.5).bpm);
-  std::vector<double> speeds = collect_speeds(level, song_bpm);
+  const double song_bpm = without_triplets(level, fit_song(level, rough_bpm, 0.5, workers).bpm,
+                                            workers);
+  std::vector<double> speeds = collect_speeds(level, song_bpm, workers);
   std::vector<Stretch> parts = follow_grids(level, speeds);
-  for (Stretch& part : parts) part = fit(level, part, 1.0, 0.01);
+  for (Stretch& part : parts) part = fit(level, part, 1.0, 0.01, workers);
   if (parts.size() > 1) {
     // Now every speed is exact, so a second walk finds the place of each change better.
     speeds.clear();
@@ -528,7 +559,7 @@ std::vector<TempoPart> find_tempo_map(const SongRises& rises) {
       if (is_new) speeds.push_back(part.bpm);
     }
     parts = follow_grids(level, speeds);
-    for (Stretch& part : parts) part = fit(level, part, 0.2, 0.01);
+    for (Stretch& part : parts) part = fit(level, part, 0.2, 0.01, workers);
   }
   parts = join_same(parts);
 
@@ -551,7 +582,7 @@ std::vector<TempoPart> find_tempo_map(const SongRises& rises) {
     const double start = tempo.empty() ? part.first : meeting_beat(tempo.back(), part);
     tempo.push_back({.start_us = std::llround(start * kUsPerStep), .bpm = part.bpm});
   }
-  return split_by_sure(level, tempo);
+  return split_by_sure(level, tempo, workers);
 }
 
 double main_bpm(const std::vector<TempoPart>& tempo, std::int64_t length_us) {

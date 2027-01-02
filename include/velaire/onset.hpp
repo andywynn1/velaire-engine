@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "velaire/workers.hpp"
+
 namespace velaire {
 
 // An onset is the moment a sound starts, like a drum hit.
@@ -25,9 +27,11 @@ std::vector<float> onset_strength(const std::vector<float>& samples, int sample_
                                   float highest_hz = kAllHz);
 
 // The same for several limits at once, which costs hardly more than one. The answer has
-// one list for each limit, in the same order.
+// one list for each limit, in the same order. The workers split the song between them, and
+// the answer is the same with any number of them.
 std::vector<std::vector<float>> onset_strengths(const std::vector<float>& samples, int sample_rate,
-                                                const std::vector<float>& highest_hz);
+                                                const std::vector<float>& highest_hz,
+                                                Workers& workers);
 
 // The average of strengths[t] and its neighbors, up to 50 steps (half a second) each way.
 float average_around(const std::vector<float>& strengths, int t);

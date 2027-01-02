@@ -33,6 +33,7 @@
 - [Replay checks a second](results/replay-checks.md)
 - [Sound without a browser](results/native-audio.md)
 - [Numbers from the browser](results/browser-numbers.md)
+- [Song analysis on several threads](results/song-analysis.md)
 - [Beat detection on 40 songs](results/beat-test.md)
 - [What didn't work](what-didnt-work.md)
 - [Changelog](../CHANGELOG.md)
