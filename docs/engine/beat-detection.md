@@ -30,6 +30,11 @@ at once (SIMD, NEON on a Mac and SIMD128 in WASM).
 
 `bash scripts/bench.sh` measures it. All the numbers are in [benchmarks](../results/benchmarks.md).
 
+Known libraries are still faster. For the same job on an M2 Pro, `RealFft` takes 2.72 us, Apple's vDSP
+2.26 us and PFFFT 1.58 us. vDSP only runs on Apple devices. `RealFft` is the same code on a Mac and in
+the browser.
+[The comparison is here](../results/library-comparison.md).
+
 ## Threads
 
 A third argument says how many threads to use:

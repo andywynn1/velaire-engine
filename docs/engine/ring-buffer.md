@@ -48,4 +48,20 @@ a command waits up to 2.67 ms.
 `bash scripts/ring_bench.sh` measures it. All the numbers are in
 [ring buffer latency](../results/ring-buffer.md).
 
+## Next to known queues
+
+| Million messages a second, M2 Pro | 64 slots, as in the game | 1,024 slots |
+| --- | --- | --- |
+| This buffer | 239.6 | 77.5 |
+| rigtorp's SPSCQueue | 187.2 | 68.3 |
+| Boost's spsc_queue, in its faster size (63 and 1,023 slots) | 26.4 | 54.6 |
+
+With 64 slots it is about 8x as fast as Boost's queue, which reads the other side's counter on every
+call. rigtorp's queue remembers the counter too. This buffer won 18 of 21 rounds against it with 64
+slots, and with 1,024 slots they are level. The time for one round trip is level as well.
+
+These numbers come from a different test than the 155.0 million above: both threads ask macOS for a
+fast core here. So compare them only with each other. `bash scripts/compare.sh` measures them, and
+[all the numbers are here](../results/library-comparison.md).
+
 [Back to the engine overview](README.md)

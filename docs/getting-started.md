@@ -64,6 +64,13 @@ bash scripts/replay_bench.sh
 
 This times the whole check that the server does with a posted replay.
 
+```
+bash scripts/compare.sh
+```
+
+This times the ring buffer next to rigtorp's SPSCQueue and Boost's queue, and the FFT next to PFFFT and
+Apple's vDSP. It downloads them the first time. The engine itself doesn't use them.
+
 ## Run it without a browser
 
 This needs a Mac.
