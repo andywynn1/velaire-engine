@@ -1,6 +1,6 @@
 # Velaire
 
-**A four-lane rhythm game that runs in your browser, with its own C++ engine.**
+**Velaire is a four-lane rhythm game that runs in your browser, with its own C++ engine.**
 
 **[Play it at velaire.party](https://velaire.party)** · [Docs](docs/README.md) · [Engine](docs/engine/README.md) · [Changelog](CHANGELOG.md)
 
@@ -10,14 +10,14 @@ Easiest way: open this file on GitHub, click the pencil, and drag the .mp4 in he
 GitHub turns it into a link that plays on the page. Then delete this comment.
 -->
 
-I've always liked rhythm games, and the [Project-DJ-Engine](https://github.com/Rliop913/Project-DJ-Engine) docs made me want to build an engine of my own. I also wanted to make something that could help get my friends' music out there, so the official soundtrack is their original work.
+I've always liked rhythm games, and the [Project-DJ-Engine](https://github.com/Rliop913/Project-DJ-Engine) docs made me want to build an engine of my own. I also wanted to create something that could help get my friends' music out there, so the official soundtrack is their original work.
 
 ## The game
 
 - **Play the soundtrack.** Six official songs, each with an easy, a medium and a hard chart.
 - **Bring your own music.** Drop in an `.mp3` or `.wav`. The engine finds the beat and the game makes the charts. It reads osu!mania packs too.
 - **Compete.** Leaderboards, friends, and a new mix of three songs every week.
-- **Make it yours.** Levels, achievements, themes and note skins.
+- **Make it yours.** Leveling system, achievements, themes and note skins.
 
 <!--
 SCREENSHOTS: put these three in a media/ folder, then remove the comment marks around the table.
@@ -46,9 +46,8 @@ flowchart LR
 
 - **A slow frame can't change your score.** Every key press is judged by the time it happened.
 - **The sound never waits.** Commands reach the audio thread through a lock-free ring buffer. The song and 16 hitsounds take 3.7 us to mix at p99, and the limit is 2,667 us.
-- **It also runs without a browser.** On a Mac the same mixer plays straight through CoreAudio. Key press to speaker takes [21.9 ms](docs/engine/native-audio.md) instead of Chrome's 34.3 ms, by the times each one reports. The game itself still runs in the browser.
 - **Scores are checked.** The server replays your key presses through the same engine and works out the score itself.
-- **It finds the beat.** On 40 songs it had never seen, it got the BPM within 1% on 32, and at least 90% of the beats right on 27.
+- **Velaire can find the beat.** On 40 songs it had never seen, it got the BPM within 1% on 32.
 
 Measured on an Apple M2 Pro, with the mixing in WASM. The [benchmarks](docs/results/benchmarks.md) have the rest.
 
@@ -63,7 +62,7 @@ Measured on an Apple M2 Pro, with the mixing in WASM. The [benchmarks](docs/resu
 | [`src/`](src) and [`include/`](include/velaire) | The C++ code |
 | [`tests/`](tests) | The tests, and [how it is tested](docs/testing.md) |
 
-This repo has the engine and the docs. The code of the website and the server is private.
+This repo has the engine and the docs, the code of the website and the server is private.
 
 ## Build it
 
